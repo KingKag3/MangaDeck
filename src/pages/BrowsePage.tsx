@@ -118,9 +118,16 @@ function ExtensionsList({ lang, setLang, search }: { lang: string; setLang: (v: 
   const act = useMutation({
     mutationFn: ({ pkg, patch }: { pkg: string; patch: { install?: boolean; update?: boolean; uninstall?: boolean } }) =>
       M.updateExtension(pkg, patch),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['extensions'] });
-      qc.invalidateQueries({ queryKey: ['sources'] });
+    // Keep "Working…" until the list has reloaded, then say what happened: the row moves to another section
+    // (Installed sits at the top), so without a message it looks as if the button did nothing.
+    onSuccess: async (res, { pkg, patch }) => {
+      await Promise.all([qc.invalidateQueries({ queryKey: ['extensions'] }), qc.invalidateQueries({ queryKey: ['sources'] })]);
+      const name = (data ?? []).find((e) => e.pkgName === pkg)?.name.replace(/^Tachiyomi: /, '') ?? 'Extension';
+      const ext = res?.updateExtension?.extension;
+      if (patch.install && !ext?.isInstalled) toast(`${name} did not install. Check the Suwayomi server log.`);
+      else if (patch.install) toast(`${name} installed: listed under Installed, its sources are in Sources.`);
+      else if (patch.update) toast(`${name} updated.`);
+      else if (patch.uninstall) toast(`${name} uninstalled.`);
     },
     onError: errorToast,
   });
