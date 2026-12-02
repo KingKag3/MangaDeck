@@ -7,6 +7,7 @@ import { startExporter } from '../lib/exportJobs';
 import { initRemoteRules } from '../lib/remoteRules';
 import { useDownloadWatch } from '../lib/downloadWatch';
 import { useLibraryUpdates } from '../lib/libraryUpdate';
+import { useExtensionUpdates } from '../lib/extensionUpdate';
 import OfflineBar from './OfflineBar';
 
 const NAV = [
@@ -27,6 +28,7 @@ export default function Layout() {
   }, []);
   useDownloadWatch();
   useLibraryUpdates();
+  useExtensionUpdates();
 
   const { data: dl } = useQuery({
     queryKey: ['downloads'],

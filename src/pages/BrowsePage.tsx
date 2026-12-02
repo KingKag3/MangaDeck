@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { M, Q, type Extension } from '../api/queries';
 import { Empty, ErrorBox, PageHeader, Spinner, Tabs, errorToast, toast } from '../components/ui';
+import { updateAllExtensions } from '../lib/extensionUpdate';
 import { resolveUrl } from '../api/client';
 import { useImage } from '../lib/useImage';
 import { useSettings } from '../lib/settings';
@@ -56,7 +57,13 @@ function LangSelect({ langs, value, onChange }: { langs: string[]; value: string
 
 function SourcesList({ lang, setLang, search }: { lang: string; setLang: (v: string) => void; search: string }) {
   const { showAllLanguages } = useSettings();
+  const qc = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['sources'], queryFn: Q.sources });
+  // A source is as current as the extension it comes from.
+  // Asks the repository (not the server's stored list), so a new version shows without pressing anything.
+  const exts = useQuery({ queryKey: ['extensions', 'fresh'], queryFn: M.fetchExtensions, staleTime: 60 * 60_000, retry: false });
+  const extOf = useMemo(() => new Map((exts.data ?? []).map((e) => [e.pkgName, e])), [exts.data]);
+  const updateAll = useMutation({ mutationFn: () => updateAllExtensions(qc), onError: errorToast });
   // English only unless the setting says otherwise (the Local source has no language and is always shown).
   const available = useMemo(
     () => (data ?? []).filter((s) => showAllLanguages || s.lang === 'en' || s.lang === 'localsourcelang'),
@@ -73,13 +80,19 @@ function SourcesList({ lang, setLang, search }: { lang: string; setLang: (v: str
   if (isLoading) return <Spinner />;
   if (error) return <ErrorBox error={error} retry={() => refetch()} />;
 
+  const behind = available.filter((s) => s.extension && extOf.get(s.extension.pkgName)?.hasUpdate).length;
+
   return (
     <>
-      {showAllLanguages && (
-        <div className="row gap">
-          <LangSelect langs={langs} value={lang} onChange={setLang} />
-        </div>
-      )}
+      <div className="row gap">
+        {showAllLanguages && <LangSelect langs={langs} value={lang} onChange={setLang} />}
+        <span className="muted small">
+          {behind ? `${behind} source${behind === 1 ? ' has' : 's have'} an update.` : exts.isFetching ? 'Checking for updates…' : exts.isError ? 'Could not check for updates.' : 'Sources are up to date.'}
+        </span>
+        <button className={`btn${behind ? ' primary' : ''}`} onClick={() => updateAll.mutate()} disabled={updateAll.isPending}>
+          {updateAll.isPending ? 'Updating…' : behind ? 'Update all' : 'Check for updates'}
+        </button>
+      </div>
       {list.length === 0 ? (
         <Empty title="No sources" hint="Install an extension from the Extensions tab to get sources." />
       ) : (
@@ -89,7 +102,11 @@ function SourcesList({ lang, setLang, search }: { lang: string; setLang: (v: str
               <Icon path={s.iconUrl} alt="" />
               <Link className="row-main" to={`/browse/${s.id}`}>
                 <div className="row-title">{s.name}</div>
-                <div className="muted small">{s.lang.toUpperCase()}</div>
+                <div className="muted small">
+                  {s.lang.toUpperCase()}
+                  {s.extension && extOf.get(s.extension.pkgName) && <> · v{extOf.get(s.extension.pkgName)!.versionName}</>}
+                  {s.extension && extOf.get(s.extension.pkgName)?.hasUpdate && <span className="update-tag"> · update available</span>}
+                </div>
               </Link>
               <Link className="btn ghost" to={`/browse/${s.id}`}>
                 Browse
@@ -132,6 +149,8 @@ function ExtensionsList({ lang, setLang, search }: { lang: string; setLang: (v: 
     onError: errorToast,
   });
 
+  const updateAll = useMutation({ mutationFn: () => updateAllExtensions(qc), onError: errorToast });
+
   const langs = useMemo(() => [...new Set((data ?? []).map((e) => e.lang))].sort(), [data]);
 
   const groups = useMemo(() => {
@@ -158,6 +177,9 @@ function ExtensionsList({ lang, setLang, search }: { lang: string; setLang: (v: 
         <LangSelect langs={langs} value={lang} onChange={setLang} />
         <button className="btn" onClick={() => refreshRepo.mutate()} disabled={refreshRepo.isPending}>
           {refreshRepo.isPending ? 'Refreshing…' : 'Refresh from repository'}
+        </button>
+        <button className="btn primary" onClick={() => updateAll.mutate()} disabled={updateAll.isPending || act.isPending}>
+          {updateAll.isPending ? 'Updating…' : 'Update all'}
         </button>
       </div>
       {groups.length === 0 && (

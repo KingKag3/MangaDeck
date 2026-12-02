@@ -278,6 +278,11 @@ parts connect, update it; it is plain mxfile XML and can be edited in diagrams.n
 - Webtoon lazy loading window: `i >= current - 3 && i <= current + preload + 3`.
 - Mobile layout: bottom nav under ~768 px. Keep new toolbars wrappable (`flex-wrap`, `min-width: 0`).
 - GraphQL shapes follow the official Suwayomi-WebUI `master`. Verified against Suwayomi-Server **v2.4.2366**.
+- **Extension updates** (`lib/extensionUpdate.ts`): Suwayomi never updates extensions by itself, and an outdated one fails quietly (empty search,
+  pages that do not load). `useExtensionUpdates()` (Layout) runs `updateAllExtensions()` once a day while a tab is visible (`settings.autoUpdateExtensions`,
+  on by default; last run in `mangadeck.extensionsUpdatedAt`, Web Lock `mangadeck-extupdate`): `fetchExtensions` from the repository, then each outdated one,
+  one at a time, toasting what changed. Browse, Extensions has Update all; the Sources tab shows each source's version, asks the repository when opened
+  (query key `['extensions','fresh']`) and marks sources with an update. A site behind Cloudflare stays blocked even when current (no FlareSolverr).
 - Extensions: none are installed by default. Kamjohn adds a repo under Suwayomi's extension repositories
   (config key `server.extensionStores`), e.g. the Keiyoushi repo `https://github.com/keiyoushi/extensions/raw/repo/index.pb`
   (`.pb` is Protocol Buffers; Suwayomi parses it, nobody reads it by hand).

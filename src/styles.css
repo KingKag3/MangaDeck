@@ -2276,3 +2276,5 @@ details.reader-override[open] > :not(summary) {
   border-bottom-width: 2px;
   border-radius: 6px;
 }
+
+.update-tag { color: var(--accent); }

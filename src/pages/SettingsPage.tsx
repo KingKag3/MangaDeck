@@ -262,6 +262,11 @@ This replaces those settings in this browser (the server and your sign-in are no
           <span>Show unread and download badges on covers</span>
         </label>
         <label className="check">
+          <input type="checkbox" checked={s.autoUpdateExtensions} onChange={(e) => updateSettings({ autoUpdateExtensions: e.target.checked })} />
+          <span>Update extensions automatically (once a day, while Mangadeck is open)</span>
+        </label>
+        <p className="muted small">An outdated extension often stops finding titles or loading pages after its site changes. Browse, Extensions also has Update all.</p>
+        <label className="check">
           <input type="checkbox" checked={s.showAllLanguages} onChange={(e) => updateSettings({ showAllLanguages: e.target.checked })} />
           <span>Show sources in other languages (default: English only)</span>
         </label>
